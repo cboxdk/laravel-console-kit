@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `shell.context.next` (cbox-ui `ContextLevelChoice`): a level that implements `OffersChoice` and says yes is sent on a page that stops above it, with its list, create, all and settings URLs under the page's levels, so the header offers it as "Choose store" on an organization's own page. Not sent where the level is chosen, where it does not offer itself, or outside every level. `FakeContextLevel::offeredToChoose()`.
+
 ## v0.2.6 — 2026-11-11
 
 ### Added

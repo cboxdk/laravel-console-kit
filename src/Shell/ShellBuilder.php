@@ -10,6 +10,7 @@ use Cbox\Console\Kit\Contracts\FeatureRegistry;
 use Cbox\Console\Kit\Contracts\HelpConfig;
 use Cbox\Console\Kit\Contracts\NavRegistry;
 use Cbox\Console\Kit\Contracts\NotificationSource;
+use Cbox\Console\Kit\Contracts\OffersChoice;
 use Cbox\Console\Kit\Contracts\SearchProvider;
 use Cbox\Console\Kit\Contracts\ShellPreferenceStore;
 use Cbox\Console\Kit\Nav\NavArea;
@@ -761,7 +762,7 @@ class ShellBuilder
             app: $this->resolveApp(),
             person: $this->resolvePerson($request),
             nav: $nav,
-            context: new ShellContext($this->buildLevels($request, $context), route(self::ROUTE_SWITCH, [], false)),
+            context: new ShellContext($this->buildLevels($request, $context), route(self::ROUTE_SWITCH, [], false), $this->buildNext($request, $context)),
             palette: new ShellPalette(
                 $this->searchUrl($request, $context),
                 $this->resolveActions($this->actions instanceof Closure ? ($this->actions)($request) : $this->actions, $current, $parameters),
@@ -1259,6 +1260,39 @@ class ShellBuilder
         }
 
         return $out;
+    }
+
+    /**
+     * The level below the page's deepest one, when it offers itself to choose ({@see OffersChoice}).
+     * None on a page outside every level: the organization comes first.
+     */
+    private function buildNext(Request $request, ResolvedContext $context): ?ShellContextChoice
+    {
+        $index = count($context->levels);
+        $level = $this->levels[$index] ?? null;
+
+        if ($index === 0 || ! $level instanceof OffersChoice || ! $level->offersChoice($request, $context->items)) {
+            return null;
+        }
+
+        $ancestorIds = [];
+
+        foreach ($context->items as $i => $ancestor) {
+            $ancestorIds[$context->levels[$i]->key()] = $ancestor->id;
+        }
+
+        $query = ['ancestors' => $ancestorIds];
+
+        return new ShellContextChoice(
+            key: $level->key(),
+            label: $level->label(),
+            listUrl: route(self::ROUTE_LIST, ['level' => $level->key(), ...$query], false),
+            allUrl: $level->allUrl($context->items),
+            settingsUrl: str_replace('__ID__', ShellContextLevel::SETTINGS_PLACEHOLDER, route(self::ROUTE_SETTINGS, ['level' => $level->key(), 'id' => '__ID__', ...$query], false)),
+            createUrl: $level instanceof CreatesContextItems && $level->canCreate($request, $context->items)
+                ? route(self::ROUTE_CREATE, ['level' => $level->key(), ...$query], false)
+                : null,
+        );
     }
 
     private function searchUrl(Request $request, ResolvedContext $context): string

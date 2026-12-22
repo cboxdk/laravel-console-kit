@@ -6,6 +6,7 @@ namespace Cbox\Console\Kit\Testing;
 
 use Cbox\Console\Kit\Contracts\ContextLevel;
 use Cbox\Console\Kit\Contracts\CreatesContextItems;
+use Cbox\Console\Kit\Contracts\OffersChoice;
 use Cbox\Console\Kit\Shell\ContextItem;
 use Cbox\Console\Kit\Shell\ContextPage;
 use Cbox\Console\Kit\Shell\ContextQuery;
@@ -28,7 +29,7 @@ use PHPUnit\Framework\Assert;
  * appends `/{segment}/{slug}` to its parent level's URL; `allUrl` is the level's collection, `settingsUrl` the item's
  * URL plus `/settings`. Override any of them with {@see urls()}.
  */
-class FakeContextLevel implements ContextLevel, CreatesContextItems
+class FakeContextLevel implements ContextLevel, CreatesContextItems, OffersChoice
 {
     /** @var list<array{item: ContextItem, parent: string|null}> */
     private array $items = [];
@@ -37,6 +38,8 @@ class FakeContextLevel implements ContextLevel, CreatesContextItems
     private array $created = [];
 
     private bool $creatable = true;
+
+    private bool $offered = false;
 
     /** @var (Closure(ContextItem, list<ContextItem>): string)|null */
     private ?Closure $url = null;
@@ -59,6 +62,19 @@ class FakeContextLevel implements ContextLevel, CreatesContextItems
     public static function make(string $key, string $label, string $routeParameter, string $segment = 'orgs', ?self $parent = null): self
     {
         return new self($key, $label, $routeParameter, $segment, $parent);
+    }
+
+    /** Offer the level as "Choose …" on a page that stops above it (`shell.context.next`). Off by default. */
+    public function offeredToChoose(bool $offered = true): static
+    {
+        $this->offered = $offered;
+
+        return $this;
+    }
+
+    public function offersChoice(Request $request, array $ancestors): bool
+    {
+        return $this->offered;
     }
 
     /** Add an item, under the parent with this id (null for the top level). */
